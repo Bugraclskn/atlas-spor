@@ -1,0 +1,4 @@
+wordpress/wp-config.php
+wordpress/wp-content/upgrade/
+wordpress/wp-content/cache/
+.DS_Store
