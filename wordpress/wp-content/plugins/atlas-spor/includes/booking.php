@@ -31,7 +31,28 @@ add_action( 'rest_api_init', function () {
 	) );
 } );
 
+function atlas_can_book() {
+	if ( ! is_user_logged_in() ) {
+		return array( false, 'login', 'Bireysel PT, grup dersi ve salon rezervasyonu yalnızca üyelerimiz içindir. Devam etmek için giriş yapın veya üye olun.' );
+	}
+	$uid = get_current_user_id();
+	if ( atlas_is_member( $uid ) ) {
+		$st = get_user_meta( $uid, 'atlas_status', true ) ?: 'yok';
+		if ( in_array( $st, array( 'yok', 'iptal', 'donduruldu' ), true ) ) {
+			$msg = ( $st === 'donduruldu' )
+				? 'Üyeliğiniz şu an dondurulmuş durumda. Ders veya salon ayırtmak için üye panelinden dondurmayı kaldırın.'
+				: 'Ders veya salon rezervasyonu yapabilmek için aktif veya beklemede bir üyelik planınız olmalıdır.';
+			return array( false, 'plan', $msg );
+		}
+	}
+	return array( true, '', '' );
+}
+
 function atlas_rest_reserve( WP_REST_Request $r ) {
+	list( $allowed, $reason, $reason_msg ) = atlas_can_book();
+	if ( ! $allowed ) {
+		return new WP_REST_Response( array( 'ok' => false, 'message' => $reason_msg ), $reason === 'login' ? 401 : 403 );
+	}
 	if ( ! wp_verify_nonce( (string) $r->get_param( 'nonce' ), 'atlas_reserve' ) ) {
 		return new WP_REST_Response( array( 'ok' => false, 'message' => 'Oturum süreniz doldu, sayfayı yenileyip tekrar deneyin.' ), 403 );
 	}
@@ -78,6 +99,31 @@ function atlas_rest_reserve( WP_REST_Request $r ) {
 
 /* ---------------------------------------------------------------- Kısa kodlar */
 add_shortcode( 'atlas_booking', function () {
+	list( $allowed, $reason, $reason_msg ) = atlas_can_book();
+	if ( ! $allowed ) {
+		$keep = array();
+		foreach ( array( 'type', 'target', 'date', 'time' ) as $qk ) {
+			if ( isset( $_GET[ $qk ] ) && $_GET[ $qk ] !== '' ) {
+				$keep[ $qk ] = sanitize_text_field( wp_unslash( $_GET[ $qk ] ) );
+			}
+		}
+		$req_uri = add_query_arg( $keep, atlas_page_url( 'booking' ) );
+		ob_start(); ?>
+		<div class="atlas-form--card atlas-booking-gate" id="atlas-booking" role="region" aria-label="Üyelik gerekli">
+			<p class="atlas-alert atlas-alert--err" role="alert"><?php echo esc_html( $reason_msg ); ?></p>
+			<div class="atlas-actions">
+				<?php if ( $reason === 'login' ) : ?>
+					<a class="atlas-btn" href="<?php echo esc_url( add_query_arg( 'redirect_to', rawurlencode( $req_uri ), atlas_page_url( 'login' ) ) ); ?>">Üye Girişi Yap</a>
+					<a class="atlas-btn atlas-btn--ghost" href="<?php echo esc_url( add_query_arg( 'redirect_to', rawurlencode( $req_uri ), atlas_page_url( 'register' ) ) ); ?>">Üye Ol</a>
+				<?php else : ?>
+					<a class="atlas-btn" href="<?php echo esc_url( atlas_page_url( 'plans' ) ); ?>">Üyelik Planı Seç</a>
+					<a class="atlas-btn atlas-btn--ghost" href="<?php echo esc_url( atlas_page_url( 'panel' ) ); ?>">Üye Paneline Git</a>
+				<?php endif; ?>
+			</div>
+		</div>
+		<?php
+		return ob_get_clean();
+	}
 	$trainers = get_posts( array( 'post_type' => 'trainer', 'numberposts' => -1, 'orderby' => 'title', 'order' => 'ASC' ) );
 	$programs = get_posts( array( 'post_type' => 'program', 'numberposts' => -1, 'orderby' => 'title', 'order' => 'ASC', 'tax_query' => array( array( 'taxonomy' => 'program_type', 'field' => 'slug', 'terms' => 'grup' ) ) ) );
 	$halls    = get_posts( array( 'post_type' => 'hall', 'numberposts' => -1, 'orderby' => 'title', 'order' => 'ASC' ) );
@@ -157,7 +203,7 @@ add_shortcode( 'atlas_calendar', function ( $a ) {
 			</div>
 		</div>
 		<div class="atlas-cal__grid" role="group" aria-label="Haftalık uygunluk takvimi"></div>
-		<p class="atlas-cal__legend"><span class="dot dot--free"></span> Uygun <span class="dot dot--full"></span> Dolu — saate tıklayarak rezervasyon sayfasına geçin.</p>
+		<p class="atlas-cal__legend"><span class="dot dot--free"></span> Uygun <span class="dot dot--full"></span> Dolu — saate tıklayarak rezervasyon sayfasına geçin<?php if ( ! is_user_logged_in() ) { echo ' (rezervasyon için üye girişi gerekir)'; } ?>.</p>
 	</section>
 	<?php
 	return ob_get_clean();

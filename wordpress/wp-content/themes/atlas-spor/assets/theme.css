@@ -187,16 +187,18 @@ h1,h2,h3,h4{line-height:1.15;font-family:var(--font-display);letter-spacing:-.01
 .a11y__grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
 .a11y__foot{display:flex;justify-content:space-between;align-items:center;margin-top:.8rem;gap:.5rem}
 .a11y__foot a{color:#0a5bd3;font-weight:700}
+.a11y__status{margin:.7rem 0 0;padding:.55rem .75rem;border-radius:10px;background:#f3f6fa;border:1px solid #d5dde7;font-size:.86rem;line-height:1.4}
 /* Erişilebilirlik modları */
 html.a11y-links a{text-decoration:underline!important;text-decoration-thickness:2px!important;background:rgba(255,235,0,.35)}
 html.a11y-readable body,html.a11y-readable button,html.a11y-readable input,html.a11y-readable select,html.a11y-readable textarea{font-family:Verdana,Tahoma,"Trebuchet MS",sans-serif!important}
 html.a11y-readable h1,html.a11y-readable h2,html.a11y-readable h3,html.a11y-readable h4{font-family:Verdana,Tahoma,sans-serif!important;text-transform:none!important}
 html.a11y-spacing body{line-height:2!important;letter-spacing:.06em!important;word-spacing:.16em!important}
 html.a11y-nomotion *,html.a11y-nomotion *::before,html.a11y-nomotion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-html.a11y-gray body{filter:grayscale(1)}
+html.a11y-gray::after{content:"";position:fixed;inset:0;backdrop-filter:grayscale(1);-webkit-backdrop-filter:grayscale(1);pointer-events:none;z-index:100000}
 html.a11y-cursor,html.a11y-cursor *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath d='M4 2v30l8-7 6 12 6-3-6-12h11z' fill='%23000' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E") 4 2,auto!important}
-html.a11y-dark{--bg:#0e1620;--surface:#16222f;--line:#2c3e52;--ink:#eef3f9;--muted:#b6c4d4;--link:#8ec2ff}
-html.a11y-dark .site-header,html.a11y-dark .atlas-card,html.a11y-dark .svc-grid a,html.a11y-dark .atlas-price-card,html.a11y-dark .atlas-acc,html.a11y-dark .atlas-fac,html.a11y-dark .atlas-cal{background:var(--surface)}
+html.a11y-dark{--bg:#0e1620;--surface:#16222f;--line:#2c3e52;--ink:#eef3f9;--muted:#b6c4d4;--link:#8ec2ff;--a-bg:var(--bg);--a-surface:var(--surface);--a-ink:var(--ink);--a-muted:var(--muted);--a-line:var(--line);--a-link:var(--link);--a-brand:var(--ink);--a-accent:var(--lime);--a-accent-ink:var(--ink)}
+html.a11y-dark .site-header,html.a11y-dark .atlas-card,html.a11y-dark .svc-grid a,html.a11y-dark .atlas-price-card,html.a11y-dark .atlas-acc,html.a11y-dark .atlas-fac,html.a11y-dark .atlas-cal,html.a11y-dark .atlas-plan-day,html.a11y-dark .atlas-badge-item.is-earned{background:var(--surface)}
+html.a11y-dark .atlas-fp__info,html.a11y-dark .atlas-fp__map,html.a11y-dark .atlas-planner,html.a11y-dark .atlas-qr-card{background:var(--surface)}
 html.a11y-dark .topbar,html.a11y-dark .site-footer,html.a11y-dark .hero,html.a11y-dark .section--dark,html.a11y-dark .page-hero{background-color:#060b11}
 html.a11y-dark .btn--ghost,html.a11y-dark .btn--ghost-dark{color:#fff;border-color:#fff}
 html.a11y-dark .cta .btn--ghost-dark{color:#0b1b2b;border-color:#0b1b2b}
@@ -208,7 +210,7 @@ html.a11y-dark .atlas-btn--ghost{color:#fff;border-color:#fff}
 html.a11y-dark .atlas-cal .slot--free{background:transparent;color:#8be3a3;border-color:#8be3a3}
 html.a11y-dark .cta{background:var(--lime);color:#0b1b2b}
 html.a11y-dark .cta h2,html.a11y-dark .cta p{color:#0b1b2b}
-html.a11y-contrast{--bg:#000;--surface:#000;--line:#fff;--ink:#fff;--muted:#fff;--link:#ffff00;--lime:#ffff00}
+html.a11y-contrast{--bg:#000;--surface:#000;--line:#fff;--ink:#fff;--muted:#fff;--link:#ffff00;--lime:#ffff00;--a-bg:var(--bg);--a-surface:var(--surface);--a-ink:var(--ink);--a-muted:var(--muted);--a-line:var(--line);--a-link:var(--link);--a-brand:var(--ink);--a-accent:var(--lime);--a-accent-ink:#000}
 html.a11y-contrast body,html.a11y-contrast .site-header,html.a11y-contrast .topbar,html.a11y-contrast .site-footer,html.a11y-contrast .hero,html.a11y-contrast .section,html.a11y-contrast .page-hero,html.a11y-contrast .cta{background:#000!important;color:#fff!important;background-image:none!important}
 html.a11y-contrast a{color:#ffff00!important;text-decoration:underline}
 html.a11y-contrast .btn,html.a11y-contrast .atlas-btn{background:#ffff00!important;color:#000!important;border-color:#ffff00!important}

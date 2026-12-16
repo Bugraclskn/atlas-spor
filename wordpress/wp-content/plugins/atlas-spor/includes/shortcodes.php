@@ -337,7 +337,7 @@ function atlas_handle_contact() {
 	$back = wp_get_referer() ?: home_url( '/' );
 	$back = remove_query_arg( 'atlas_msg', $back );
 	if ( ! wp_verify_nonce( $_POST['_wpnonce'] ?? '', 'atlas_contact' ) || ! empty( $_POST['website'] ) ) { wp_safe_redirect( add_query_arg( 'atlas_msg', 'err', $back ) ); exit; }
-	$n = sanitize_text_field( $_POST['name'] ?? '' ); $e = sanitize_email( $_POST['email'] ?? '' ); $m = sanitize_textarea_field( $_POST['message'] ?? '' );
+	$n = sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ); $e = sanitize_email( wp_unslash( $_POST['email'] ?? '' ) ); $m = sanitize_textarea_field( wp_unslash( $_POST['message'] ?? '' ) );
 	if ( mb_strlen( $n ) < 3 || ! is_email( $e ) || mb_strlen( $m ) < 5 ) { wp_safe_redirect( add_query_arg( 'atlas_msg', 'err', $back ) ); exit; }
 	wp_mail( get_option( 'admin_email' ), 'Atlas Spor — İletişim formu: ' . $n, $m . "\n\n" . $n . ' <' . $e . '>', array( 'Reply-To: ' . $e ) );
 	wp_safe_redirect( add_query_arg( 'atlas_msg', 'sent', $back ) . '#main' );

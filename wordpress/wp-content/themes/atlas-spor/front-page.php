@@ -63,6 +63,7 @@
 	<div class="wrap">
 		<header class="section__head"><p class="kicker">Salon &amp; Kiralama</p><h2 id="hall-h">Etkinliğin için doğru salon</h2>
 			<a class="link-more" href="<?php echo esc_url( atlas_page_url( 'halls' ) ); ?>">Tüm salonlar →</a></header>
+		<?php echo do_shortcode( '[atlas_floorplan]' ); ?>
 		<?php echo do_shortcode( '[atlas_halls]' ); ?>
 	</div>
 </section>

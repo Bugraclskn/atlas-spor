@@ -1,6 +1,6 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) { exit; }
-define( 'ATLAS_THEME_VER', '1.0.0' );
+define( 'ATLAS_THEME_VER', '1.0.3' );
 
 /* Eklenti etkin değilse tema kırılmasın */
 if ( ! function_exists( 'atlas_page_url' ) ) { function atlas_page_url( $key ) { return home_url( '/' ); } }
@@ -22,6 +22,17 @@ add_action( 'after_setup_theme', function () {
 add_action( 'wp_enqueue_scripts', function () {
 	wp_enqueue_style( 'atlas-theme', get_template_directory_uri() . '/assets/theme.css', array( 'atlas-spor' ), ATLAS_THEME_VER );
 	wp_enqueue_script( 'atlas-theme', get_template_directory_uri() . '/assets/theme.js', array(), ATLAS_THEME_VER, true );
+	wp_localize_script( 'atlas-theme', 'ATLAS_A11Y_NAV', array(
+		'home'     => home_url( '/' ),
+		'booking'  => atlas_page_url( 'booking' ),
+		'trainers' => atlas_page_url( 'trainers' ),
+		'halls'    => atlas_page_url( 'halls' ),
+		'plans'    => atlas_page_url( 'plans' ),
+		'panel'    => atlas_page_url( 'panel' ),
+		'lab'      => atlas_page_url( 'lab' ),
+		'matcher'  => atlas_page_url( 'matcher' ),
+		'tools'    => atlas_page_url( 'tools' ),
+	) );
 }, 20 );
 
 /* Erişilebilirlik ayarlarını sayfa çizilmeden uygula (titreme olmasın) */
@@ -55,7 +66,8 @@ function atlas_breadcrumbs() {
 	} elseif ( is_singular( 'program' ) ) {
 		$crumbs[] = '<a href="' . esc_url( atlas_page_url( 'pt' ) ) . '">PT Eğitmenleri</a>';
 	} elseif ( is_tax() ) {
-		$crumbs[] = '<span>Hedefler</span>';
+		$tax = get_taxonomy( get_queried_object()->taxonomy ?? '' );
+		$crumbs[] = '<span>' . esc_html( $tax ? $tax->labels->name : 'Kategori' ) . '</span>';
 	}
 	$crumbs[] = '<span aria-current="page">' . esc_html( is_tax() ? single_term_title( '', false ) : ( is_search() ? 'Arama sonuçları' : ( is_404() ? 'Sayfa bulunamadı' : get_the_title() ) ) ) . '</span>';
 	return '<nav class="breadcrumbs" aria-label="Sayfa yolu"><ol><li>' . implode( '</li><li>', $crumbs ) . '</li></ol></nav>';
@@ -121,7 +133,10 @@ add_action( 'wp_footer', function () { ?>
 			<button type="button" data-a11y="spacing" aria-pressed="false">Satır ve harf aralığı</button>
 			<button type="button" data-a11y="nomotion" aria-pressed="false">Animasyonları durdur</button>
 			<button type="button" data-a11y="cursor" aria-pressed="false">Büyük imleç</button>
+			<button type="button" data-a11y="speak" aria-pressed="false">Sayfayı sesli oku</button>
+			<button type="button" data-a11y="voice" aria-pressed="false">Sesli komut</button>
 		</div>
+		<p class="a11y__status" id="a11y-status" aria-live="polite" hidden></p>
 		<div class="a11y__foot">
 			<button type="button" data-a11y="reset">Sıfırla</button>
 			<a href="<?php echo esc_url( atlas_page_url( 'a11y' ) ); ?>">Erişilebilirlik beyanı</a>

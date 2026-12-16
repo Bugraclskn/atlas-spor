@@ -27,7 +27,7 @@
   });
   function toggle(li, b, force) {
     var open = force === undefined ? !li.classList.contains('is-open') : force;
-    li.classList.toggle('is-open', open); b.setAttribute('aria-expanded', open);
+    li.classList.toggle('is-open', open); if (b) { b.setAttribute('aria-expanded', open); }
     if (!open) { $$('.is-open', li).forEach(function (x) { x.classList.remove('is-open'); var t = x.querySelector(':scope > .sub-toggle'); if (t) { t.setAttribute('aria-expanded', 'false'); } }); }
   }
   document.addEventListener('keydown', function (e) {
@@ -67,10 +67,79 @@
       var k = b.getAttribute('data-a11y');
       if (k === 'size+') { state.size = Math.min(4, (state.size || 0) + 1); }
       else if (k === 'size-') { state.size = Math.max(-2, (state.size || 0) - 1); }
-      else if (k === 'reset') { state = {}; }
+      else if (k === 'reset') { state = {}; if (window.speechSynthesis) { speechSynthesis.cancel(); } setStatus(''); }
+      else if (k === 'speak') { toggleSpeak(b); return; }
+      else if (k === 'voice') { startVoice(b); return; }
       else { state[k] = !state[k]; if (k === 'contrast' && state.contrast) { state.dark = false; } if (k === 'dark' && state.dark) { state.contrast = false; } }
       save(); apply();
     });
     apply();
+  }
+
+  /* ---------- Sesli Okuma (TTS) & Türkçe Sesli Komut ---------- */
+  var statusEl = $('#a11y-status');
+  function setStatus(txt) {
+    if (!statusEl) { return; }
+    statusEl.hidden = !txt;
+    statusEl.textContent = txt;
+  }
+  function say(txt) {
+    if (!('speechSynthesis' in window)) { return; }
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(txt);
+    u.lang = 'tr-TR';
+    u.rate = 1;
+    speechSynthesis.speak(u);
+  }
+  function toggleSpeak(btn) {
+    if (!('speechSynthesis' in window)) { setStatus('Tarayıcınız sesli okumayı desteklemiyor.'); return; }
+    if (speechSynthesis.speaking) {
+      speechSynthesis.cancel();
+      btn.setAttribute('aria-pressed', 'false');
+      setStatus('Sesli okuma durduruldu.');
+      return;
+    }
+    var main = $('#main');
+    var txt = (document.title + '. ' + (main ? main.innerText : '')).replace(/\s+/g, ' ').trim().slice(0, 1200);
+    var u = new SpeechSynthesisUtterance(txt);
+    u.lang = 'tr-TR';
+    u.onend = u.onerror = function () { btn.setAttribute('aria-pressed', 'false'); };
+    btn.setAttribute('aria-pressed', 'true');
+    setStatus('Sayfa sesli okunuyor… Durdurmak için tekrar tıklayın.');
+    speechSynthesis.speak(u);
+  }
+  function runVoiceCmd(raw) {
+    var cmd = raw.toLowerCase();
+    var nav = window.ATLAS_A11Y_NAV || {};
+    var go = function (url, label) { setStatus('“' + raw + '” → ' + label); say(label + ' açılıyor'); if (url) { location.href = url; } };
+    if (cmd.indexOf('randevu') > -1 || cmd.indexOf('rezervasyon') > -1) { return go(nav.booking, 'Online Randevu'); }
+    if (cmd.indexOf('antrenör') > -1 || cmd.indexOf('eğitmen') > -1) { return go(nav.trainers, 'Antrenörler'); }
+    if (cmd.indexOf('salon') > -1 || cmd.indexOf('kroki') > -1) { return go(nav.halls, 'Salon ve Kiralama'); }
+    if (cmd.indexOf('eşleştir') > -1) { return go(nav.matcher, 'Akıllı Eşleştirme'); }
+    if (cmd.indexOf('hesapla') > -1 || cmd.indexOf('planlay') > -1) { return go(nav.lab, 'Atlas Lab'); }
+    if (cmd.indexOf('üye') > -1 || cmd.indexOf('panel') > -1) { return go(nav.panel, 'Üye Paneli'); }
+    if (cmd.indexOf('ana sayfa') > -1) { return go(nav.home, 'Ana Sayfa'); }
+    if (cmd.indexOf('koyu') > -1 || cmd.indexOf('karanlık') > -1) { state.dark = !state.dark; state.contrast = false; save(); apply(); return setStatus('“' + raw + '” → Koyu tema değiştirildi.'); }
+    if (cmd.indexOf('kontrast') > -1) { state.contrast = !state.contrast; state.dark = false; save(); apply(); return setStatus('“' + raw + '” → Yüksek kontrast değiştirildi.'); }
+    if (cmd.indexOf('gri') > -1) { state.gray = !state.gray; save(); apply(); return setStatus('“' + raw + '” → Gri tonlama değiştirildi.'); }
+    if (cmd.indexOf('büyüt') > -1) { state.size = Math.min(4, (state.size || 0) + 1); save(); apply(); return setStatus('“' + raw + '” → Yazı büyütüldü.'); }
+    if (cmd.indexOf('küçült') > -1) { state.size = Math.max(-2, (state.size || 0) - 1); save(); apply(); return setStatus('“' + raw + '” → Yazı küçültüldü.'); }
+    if (cmd.indexOf('sıfırla') > -1) { state = {}; save(); apply(); return setStatus('“' + raw + '” → Ayarlar sıfırlandı.'); }
+    setStatus('Duyulan: “' + raw + '”. Örn: “randevu”, “antrenör”, “salon”, “koyu tema”, “sıfırla”.');
+  }
+  function startVoice(btn) {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { setStatus('Bu tarayıcıda sesli komut (SpeechRecognition) desteklenmiyor.'); return; }
+    var rec = new SR();
+    rec.lang = 'tr-TR'; rec.interimResults = false; rec.maxAlternatives = 1;
+    btn.setAttribute('aria-pressed', 'true');
+    setStatus('Dinleniyor… (Örn: “randevu al”, “koyu tema”, “antrenörler”)');
+    rec.onresult = function (e) {
+      var transcript = e.results && e.results[0] && e.results[0][0] ? e.results[0][0].transcript : '';
+      if (transcript) { runVoiceCmd(transcript); }
+    };
+    rec.onerror = function () { setStatus('Ses algılanamadı veya mikrofon izni verilmedi.'); };
+    rec.onend = function () { btn.setAttribute('aria-pressed', 'false'); };
+    rec.start();
   }
 })();

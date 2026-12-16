@@ -8,7 +8,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'ATLAS_VER', '1.0.0' );
+define( 'ATLAS_VER', '1.0.2' );
 define( 'ATLAS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ATLAS_URL', plugin_dir_url( __FILE__ ) );
 
@@ -18,6 +18,7 @@ require_once ATLAS_DIR . 'includes/slots.php';
 require_once ATLAS_DIR . 'includes/booking.php';
 require_once ATLAS_DIR . 'includes/shortcodes.php';
 require_once ATLAS_DIR . 'includes/membership.php';
+require_once ATLAS_DIR . 'includes/innovations.php';
 
 register_activation_hook( __FILE__, function () {
 	atlas_register_cpts();

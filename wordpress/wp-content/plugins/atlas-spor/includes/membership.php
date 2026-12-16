@@ -55,10 +55,11 @@ add_shortcode( 'atlas_register', function () {
 	if ( is_user_logged_in() ) { return '<p class="atlas-alert atlas-alert--ok">Zaten giriş yaptınız. <a href="' . esc_url( atlas_page_url( 'panel' ) ) . '">Üye paneline git</a></p>'; }
 	$plans = get_posts( array( 'post_type' => 'membership_plan', 'numberposts' => -1, 'meta_key' => '_atlas_price', 'orderby' => 'meta_value_num', 'order' => 'ASC' ) );
 	$sel = (int) ( $_GET['plan'] ?? 0 );
+	$redir = isset( $_GET['redirect_to'] ) ? esc_url_raw( wp_unslash( $_GET['redirect_to'] ) ) : '';
 	ob_start();
 	echo atlas_flash(); ?>
 	<form class="atlas-form atlas-form--card" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-		<?php wp_nonce_field( 'atlas_register' ); ?><input type="hidden" name="action" value="atlas_register">
+		<?php wp_nonce_field( 'atlas_register' ); ?><input type="hidden" name="action" value="atlas_register"><?php if ( $redir ) { echo '<input type="hidden" name="redirect_to" value="' . esc_attr( $redir ) . '">'; } ?>
 		<div class="atlas-grid-2">
 			<div class="atlas-field"><label for="r-name">Ad soyad *</label><input id="r-name" name="name" required autocomplete="name"></div>
 			<div class="atlas-field"><label for="r-email">E-posta *</label><input id="r-email" type="email" name="email" required autocomplete="email"></div>
@@ -79,6 +80,7 @@ add_shortcode( 'atlas_register', function () {
 } );
 
 add_action( 'admin_post_nopriv_atlas_register', 'atlas_handle_register' );
+add_action( 'admin_post_atlas_register', function () { wp_safe_redirect( atlas_page_url( 'panel' ) ); exit; } );
 function atlas_handle_register() {
 	if ( ! wp_verify_nonce( $_POST['_wpnonce'] ?? '', 'atlas_register' ) ) { atlas_go( 'register', 'err_nonce' ); }
 	if ( ! empty( $_POST['website'] ) ) { atlas_go( 'register', 'err_generic' ); }
@@ -99,7 +101,7 @@ function atlas_handle_register() {
 	if ( is_wp_error( $uid ) ) { atlas_go( 'register', 'err_generic' ); }
 	update_user_meta( $uid, 'atlas_member_no', 'ATL-' . str_pad( $uid, 6, '0', STR_PAD_LEFT ) );
 	update_user_meta( $uid, 'atlas_phone', $phone );
-	update_user_meta( $uid, 'atlas_birth', sanitize_text_field( $_POST['birth'] ?? '' ) );
+	update_user_meta( $uid, 'atlas_birth', sanitize_text_field( wp_unslash( $_POST['birth'] ?? '' ) ) );
 	update_user_meta( $uid, 'atlas_goal', sanitize_key( $_POST['goal'] ?? '' ) );
 	update_user_meta( $uid, 'atlas_status', 'yok' );
 	wp_set_current_user( $uid );
@@ -107,6 +109,8 @@ function atlas_handle_register() {
 	$plan = (int) ( $_POST['plan'] ?? 0 );
 	if ( $plan ) { atlas_apply_plan( $uid, $plan ); }
 	wp_mail( $email, 'Atlas Spor’a hoş geldiniz', "Merhaba $name,\n\nÜyelik kaydınız oluşturuldu. Üye numaranız: " . get_user_meta( $uid, 'atlas_member_no', true ) );
+	$redir = ! empty( $_POST['redirect_to'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['redirect_to'] ) ), '' ) : '';
+	if ( $redir && $plan ) { wp_safe_redirect( $redir ); exit; }
 	atlas_go( 'panel', 'ok_register' );
 }
 
@@ -132,10 +136,11 @@ add_action( 'admin_post_atlas_plan_select', function () {
 /* ---------------------------------------------------------------- Giriş */
 add_shortcode( 'atlas_login', function () {
 	if ( is_user_logged_in() ) { return '<p class="atlas-alert atlas-alert--ok">Giriş yaptınız. <a href="' . esc_url( atlas_page_url( 'panel' ) ) . '">Üye paneline git</a></p>'; }
+	$redir = isset( $_GET['redirect_to'] ) ? esc_url_raw( wp_unslash( $_GET['redirect_to'] ) ) : '';
 	ob_start();
 	echo atlas_flash(); ?>
 	<form class="atlas-form atlas-form--card atlas-form--narrow" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-		<?php wp_nonce_field( 'atlas_login' ); ?><input type="hidden" name="action" value="atlas_login">
+		<?php wp_nonce_field( 'atlas_login' ); ?><input type="hidden" name="action" value="atlas_login"><?php if ( $redir ) { echo '<input type="hidden" name="redirect_to" value="' . esc_attr( $redir ) . '">'; } ?>
 		<div class="atlas-field"><label for="l-email">E-posta</label><input id="l-email" type="email" name="email" required autocomplete="username"></div>
 		<div class="atlas-field"><label for="l-pass">Şifre</label><input id="l-pass" type="password" name="pass" required autocomplete="current-password"></div>
 		<label class="atlas-check"><input type="checkbox" name="remember" value="1"> <span>Beni hatırla</span></label>
@@ -146,6 +151,10 @@ add_shortcode( 'atlas_login', function () {
 	return ob_get_clean();
 } );
 
+add_action( 'admin_post_atlas_login', function () {
+	wp_safe_redirect( current_user_can( 'edit_posts' ) ? admin_url() : atlas_page_url( 'panel' ) );
+	exit;
+} );
 add_action( 'admin_post_nopriv_atlas_login', function () {
 	if ( ! wp_verify_nonce( $_POST['_wpnonce'] ?? '', 'atlas_login' ) ) { atlas_go( 'login', 'err_nonce' ); }
 	$email = sanitize_email( wp_unslash( $_POST['email'] ?? '' ) );
@@ -153,7 +162,8 @@ add_action( 'admin_post_nopriv_atlas_login', function () {
 	$res = wp_signon( array( 'user_login' => $u ? $u->user_login : $email, 'user_password' => (string) wp_unslash( $_POST['pass'] ?? '' ), 'remember' => ! empty( $_POST['remember'] ) ), is_ssl() );
 	if ( is_wp_error( $res ) ) { atlas_go( 'login', 'err_login' ); }
 	if ( user_can( $res, 'edit_posts' ) ) { wp_safe_redirect( admin_url() ); exit; }
-	wp_safe_redirect( atlas_page_url( 'panel' ) . '#main' );
+	$redir = ! empty( $_POST['redirect_to'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['redirect_to'] ) ), '' ) : '';
+	wp_safe_redirect( $redir ?: ( atlas_page_url( 'panel' ) . '#main' ) );
 	exit;
 } );
 add_filter( 'logout_redirect', function () { return home_url( '/' ); } );
@@ -180,13 +190,38 @@ add_shortcode( 'atlas_member_panel', function () {
 		<div class="atlas-panel__main">
 			<section id="p-overview" aria-labelledby="po-h">
 				<h2 id="po-h">Merhaba, <?php echo esc_html( $u->display_name ); ?></h2>
-				<div class="atlas-memcard">
-					<div><span>ÜYE NO</span><strong><?php echo esc_html( get_user_meta( $uid, 'atlas_member_no', true ) ); ?></strong></div>
-					<div><span>PLAN</span><strong><?php echo $plan_id ? esc_html( get_the_title( $plan_id ) ) : '—'; ?></strong></div>
-					<div><span>DURUM</span><strong><?php echo esc_html( atlas_member_status_label( $status ) ); ?></strong></div>
-					<div><span>BİTİŞ</span><strong><?php echo $end ? esc_html( wp_date( 'd.m.Y', strtotime( $end ) ) ) : '—'; ?></strong></div>
-					<?php if ( $left !== null ) { echo '<div><span>KALAN</span><strong>' . (int) $left . ' gün</strong></div>'; } ?>
+				<?php
+				$member_no = get_user_meta( $uid, 'atlas_member_no', true ) ?: ( 'ATL-' . str_pad( $uid, 6, '0', STR_PAD_LEFT ) );
+				$checkins  = (int) get_user_meta( $uid, 'atlas_checkins', true );
+				$qr_payload = 'ATLAS|' . $member_no . '|' . strtoupper( $status );
+				?>
+				<div class="atlas-memcard-wrap">
+					<div class="atlas-memcard">
+						<div><span>ÜYE NO</span><strong><?php echo esc_html( $member_no ); ?></strong></div>
+						<div><span>PLAN</span><strong><?php echo $plan_id ? esc_html( get_the_title( $plan_id ) ) : '—'; ?></strong></div>
+						<div><span>DURUM</span><strong><?php echo esc_html( atlas_member_status_label( $status ) ); ?></strong></div>
+						<div><span>BİTİŞ</span><strong><?php echo $end ? esc_html( wp_date( 'd.m.Y', strtotime( $end ) ) ) : '—'; ?></strong></div>
+						<?php if ( $left !== null ) { echo '<div><span>KALAN</span><strong>' . (int) $left . ' gün</strong></div>'; } ?>
+						<div><span>KATILIM</span><strong><?php echo (int) $checkins; ?> giriş</strong></div>
+					</div>
+					<div class="atlas-qr-card">
+						<?php echo function_exists( 'atlas_qr_svg' ) ? atlas_qr_svg( $qr_payload, 132, $member_no . ' turnike QR kodu' ) : ''; ?>
+						<div>
+							<strong>Dijital Turnike Kartı</strong>
+							<small>Tesis girişinde turnikeye okutun: <code><?php echo esc_html( $member_no ); ?></code></small>
+						</div>
+					</div>
 				</div>
+				<?php if ( function_exists( 'atlas_member_badges' ) ) : ?>
+				<div class="atlas-badges" aria-label="Kazanılan rozetler">
+					<?php foreach ( atlas_member_badges( $uid ) as $bd ) : ?>
+						<div class="atlas-badge-item<?php echo $bd['earned'] ? ' is-earned' : ''; ?>">
+							<span class="atlas-badge-icon" aria-hidden="true"><?php echo $bd['earned'] ? '★' : '☆'; ?></span>
+							<div><strong><?php echo esc_html( $bd['title'] ); ?></strong><small><?php echo esc_html( $bd['desc'] ); ?></small></div>
+						</div>
+					<?php endforeach; ?>
+				</div>
+				<?php endif; ?>
 			</section>
 
 			<section id="p-res" aria-labelledby="pr-h"><h2 id="pr-h">Randevularım</h2>
@@ -197,8 +232,19 @@ add_shortcode( 'atlas_member_panel', function () {
 					echo '<div class="atlas-table-wrap"><table class="atlas-table"><caption class="screen-reader-text">Rezervasyon listesi</caption><thead><tr><th scope="col">Referans</th><th scope="col">Tür</th><th scope="col">Hedef</th><th scope="col">Tarih/Saat</th><th scope="col">Durum</th><th scope="col"><span class="screen-reader-text">İşlem</span></th></tr></thead><tbody>';
 					foreach ( $rs as $r ) {
 						$s = atlas_meta( $r->ID, 'status', 'beklemede' );
-						echo '<tr><th scope="row">RZV-' . esc_html( str_pad( $r->ID, 5, '0', STR_PAD_LEFT ) ) . '</th><td>' . esc_html( $types[ atlas_meta( $r->ID, 'res_type' ) ] ?? '' ) . '</td><td>' . esc_html( get_the_title( (int) atlas_meta( $r->ID, 'target_id' ) ) ) . '</td><td>' . esc_html( atlas_meta( $r->ID, 'date' ) . ' ' . atlas_meta( $r->ID, 'time' ) ) . '</td><td>' . esc_html( array( 'beklemede' => 'Beklemede', 'onaylandi' => 'Onaylandı', 'iptal' => 'İptal' )[ $s ] ?? $s ) . '</td><td>';
-						if ( $s !== 'iptal' && atlas_meta( $r->ID, 'date' ) >= wp_date( 'Y-m-d' ) ) {
+						$ci = atlas_meta( $r->ID, 'checkin' ) === '1';
+						$ref = 'RZV-' . str_pad( $r->ID, 5, '0', STR_PAD_LEFT );
+						$target_name = get_the_title( (int) atlas_meta( $r->ID, 'target_id' ) );
+						$rdate = atlas_meta( $r->ID, 'date' );
+						$rtime = atlas_meta( $r->ID, 'time' );
+						$rend  = atlas_meta( $r->ID, 'end' ) ?: $rtime;
+						$st_lbl = array( 'beklemede' => 'Beklemede', 'onaylandi' => 'Onaylandı', 'iptal' => 'İptal' )[ $s ] ?? $s;
+						echo '<tr><th scope="row">' . esc_html( $ref ) . '</th><td>' . esc_html( $types[ atlas_meta( $r->ID, 'res_type' ) ] ?? '' ) . '</td><td>' . esc_html( $target_name ) . '</td><td>' . esc_html( $rdate . ' ' . $rtime ) . '</td><td>' . esc_html( $st_lbl ) . ( $ci ? ' <span class="atlas-ci-tag">✓ Katıldı</span>' : '' ) . '</td><td class="atlas-res-actions">';
+						if ( $s !== 'iptal' ) {
+							$ics_ev = wp_json_encode( array( 'title' => 'Atlas Spor: ' . $target_name, 'date' => $rdate, 'time' => $rtime, 'end' => $rend, 'desc' => 'Referans: ' . $ref ) );
+							echo '<button type="button" class="atlas-btn atlas-btn--ghost atlas-btn--sm" data-ics=\'' . esc_attr( $ics_ev ) . '\'>.ics</button> ';
+						}
+						if ( $s !== 'iptal' && $rdate >= wp_date( 'Y-m-d' ) ) {
 							echo '<a href="' . esc_url( wp_nonce_url( add_query_arg( array( 'action' => 'atlas_res_cancel', 'id' => $r->ID ), $act ), 'atlas_rc_' . $r->ID ) ) . '">İptal et</a>';
 						}
 						echo '</td></tr>';
@@ -290,7 +336,7 @@ add_action( 'admin_post_atlas_profile_save', function () {
 	$pass = (string) wp_unslash( $_POST['pass'] ?? '' );
 	if ( $pass !== '' ) { if ( strlen( $pass ) < 8 ) { atlas_go( 'panel', 'err_pass' ); } $args['user_pass'] = $pass; }
 	wp_update_user( $args );
-	update_user_meta( $uid, 'atlas_phone', sanitize_text_field( $_POST['phone'] ?? '' ) );
+	update_user_meta( $uid, 'atlas_phone', sanitize_text_field( wp_unslash( $_POST['phone'] ?? '' ) ) );
 	update_user_meta( $uid, 'atlas_goal', sanitize_key( $_POST['goal'] ?? '' ) );
 	if ( $pass !== '' ) { wp_set_auth_cookie( $uid, true ); }
 	atlas_go( 'panel', 'ok_profile' );
@@ -303,8 +349,13 @@ add_action( 'admin_post_atlas_member_action', function () {
 		update_user_meta( $uid, 'atlas_status', 'donduruldu' ); update_user_meta( $uid, 'atlas_freeze_start', wp_date( 'Y-m-d' ) ); atlas_go( 'panel', 'ok_freeze' );
 	}
 	if ( $do === 'unfreeze' && $st === 'donduruldu' ) {
-		$days = min( 30, max( 0, (int) floor( ( strtotime( wp_date( 'Y-m-d' ) ) - strtotime( get_user_meta( $uid, 'atlas_freeze_start', true ) ) ) / DAY_IN_SECONDS ) ) );
-		update_user_meta( $uid, 'atlas_end', wp_date( 'Y-m-d', strtotime( get_user_meta( $uid, 'atlas_end', true ) . " +$days days" ) ) );
+		$freeze_start = get_user_meta( $uid, 'atlas_freeze_start', true );
+		$freeze_ts = $freeze_start ? strtotime( $freeze_start ) : false;
+		$days = $freeze_ts ? min( 30, max( 0, (int) floor( ( strtotime( wp_date( 'Y-m-d' ) ) - $freeze_ts ) / DAY_IN_SECONDS ) ) ) : 0;
+		$cur_end = get_user_meta( $uid, 'atlas_end', true );
+		if ( $cur_end && strtotime( $cur_end ) ) {
+			update_user_meta( $uid, 'atlas_end', wp_date( 'Y-m-d', strtotime( $cur_end . " +$days days" ) ) );
+		}
 		update_user_meta( $uid, 'atlas_status', 'aktif' ); atlas_go( 'panel', 'ok_unfreeze' );
 	}
 	if ( $do === 'cancel' ) { update_user_meta( $uid, 'atlas_status', 'iptal' ); atlas_go( 'panel', 'ok_cancel' ); }
